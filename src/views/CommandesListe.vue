@@ -63,6 +63,7 @@
       <span><strong>{{ selection.length }}</strong> commande{{ selection.length > 1 ? 's' : '' }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</span>
       <el-select v-model="lot.statut_commande" placeholder="Commande : ne pas changer" clearable size="small" style="width:220px">
         <el-option value="Confirmee" label="Confirmer la commande" />
+        <el-option value="Nouvelle" label="Remettre en Nouvelle" />
       </el-select>
       <el-select v-model="lot.statut_fabrication" placeholder="Fabrication : ne pas changer" clearable size="small" style="width:220px">
         <el-option v-for="(libelle, val) in statutsFabrication" :key="val" :value="val" :label="libelle" />

@@ -262,7 +262,7 @@ import { lienWhatsApp } from '@/utils/whatsapp';
 
 const TRANSITIONS = {
   Nouvelle: ['Confirmee', 'Annulee', 'Refusee'],
-  Confirmee: ['Annulee'],
+  Confirmee: ['Nouvelle', 'Annulee'],
   Annulee: [],
   Refusee: [],
 };
@@ -424,7 +424,7 @@ export default {
       }
       try {
         await commandesApi.changerStatutCommande(this.id, statut);
-        this.$store.dispatch('notifications/succes', statut === 'Confirmee' ? 'Commande confirmée.' : 'Statut mis à jour.');
+        this.$store.dispatch('notifications/succes', statut === 'Confirmee' ? 'Commande confirmée.' : statut === 'Nouvelle' ? 'Commande remise en Nouvelle.' : 'Statut mis à jour.');
         await this.charger();
       } catch (err) {
         this.$store.dispatch('notifications/erreur', err.response?.data?.error?.message || 'Transition refusée');
