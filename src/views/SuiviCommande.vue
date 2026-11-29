@@ -45,9 +45,20 @@
         />
 
         <template v-else>
-          <div class="suivi__eta" :class="{ 'is-livree': livree }">
-            <span class="suivi__eta-label">{{ livree ? 'Livrée' : 'Livraison estimée' }}</span>
-            <strong class="suivi__eta-date">{{ dateEtaAffichee }}</strong>
+          <!-- Où en est mon colis : texte adapté à l'étape réellement atteinte -->
+          <div v-if="resultat.situation" class="suivi__situation" :class="'suivi__situation--' + resultat.situation.ton">
+            <strong class="suivi__situation-titre">{{ resultat.situation.titre }}</strong>
+            <p>{{ resultat.situation.texte }}</p>
+            <p v-if="resultat.situation.avertissement" class="suivi__situation-alerte">
+              <i class="el-icon-warning-outline" /> {{ resultat.situation.avertissement }}
+            </p>
+          </div>
+
+          <div v-if="resultat.eta" class="suivi__eta" :class="{ 'is-livree': livree, 'is-a-confirmer': resultat.eta.a_confirmer }">
+            <span class="suivi__eta-label">{{ resultat.eta.libelle }}</span>
+            <strong v-if="resultat.eta.date" class="suivi__eta-date">{{ resultat.eta.date | dateFr }}</strong>
+            <strong v-else-if="resultat.eta.valeur_texte" class="suivi__eta-date suivi__eta-date--texte">{{ resultat.eta.valeur_texte }}</strong>
+            <span v-if="resultat.eta.note" class="suivi__eta-note">{{ resultat.eta.note }}</span>
           </div>
 
           <div class="suivi__barre">
@@ -63,17 +74,29 @@
           </div>
 
           <ul class="suivi__etapes">
-            <li v-for="e in resultat.etapes" :key="e.cle" :class="{ 'is-atteinte': e.atteinte }">
+            <li v-for="e in resultat.etapes" :key="e.cle" :class="{ 'is-atteinte': e.atteinte, 'is-en-cours': e.en_cours }">
               <span class="suivi__puce" />
               <span class="suivi__etape-texte">
                 {{ e.libelle }}
+                <span v-if="e.atteinte" class="suivi__etape-statut suivi__etape-statut--ok">✓ Validée</span>
+                <span v-else-if="e.en_cours" class="suivi__etape-statut suivi__etape-statut--attente">En attente</span>
                 <span v-if="e.atteinte && e.date" class="suivi__etape-date">{{ e.date | dateFr }}</span>
-                <span v-else-if="e.date_estimee" class="suivi__etape-date suivi__etape-date--estimee">
-                  Estimé le {{ e.date_estimee | dateFr }}
+                <span v-else-if="e.estimation_depassee" class="suivi__etape-date suivi__etape-date--estimee">
+                  Estimation dépassée : cette étape n'est pas encore validée
                 </span>
+                <span v-else-if="e.date_estimee" class="suivi__etape-date suivi__etape-date--estimee">
+                  Estimation : {{ e.date_estimee | dateFr }} (non garantie)
+                </span>
+                <span v-if="e.description" class="suivi__etape-description">{{ e.description }}</span>
               </span>
             </li>
           </ul>
+
+          <p class="suivi__astuce">
+            <strong>Comment lire ce suivi :</strong> les dates « estimées » sont indicatives. Une étape n'est réellement
+            franchie que lorsqu'elle est marquée « ✓ Validée ». La livraison commence uniquement une fois le colis
+            « Reçue en pays ».
+          </p>
         </template>
 
         <div class="suivi__articles">
@@ -166,7 +189,7 @@
 
 <script>
 import suiviApi from '@/services/suivi.api';
-import { formaterDate, formaterMontant } from '@/utils/format';
+import { formaterMontant } from '@/utils/format';
 
 export default {
   name: 'SuiviCommande',
@@ -191,10 +214,6 @@ export default {
       const f = this.resultat && this.resultat.finances;
       if (!f) return 0;
       return f.frais_livraison > 0 ? f.a_prevoir_livraison : f.reste_a_payer;
-    },
-    dateEtaAffichee() {
-      if (!this.etapeLivraison) return '';
-      return formaterDate(this.livree ? this.etapeLivraison.date : this.etapeLivraison.date_estimee);
     },
     pourcentageProgres() {
       if (!this.resultat || !this.resultat.etapes) return 0;
@@ -310,6 +329,30 @@ export default {
 }
 .suivi__eta-label { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sanaa-text-muted); }
 .suivi__eta-date { display: block; font-size: 1.3rem; margin-top: 4px; color: var(--sanaa-text); }
+.suivi__eta-date--texte { font-size: 1.05rem; line-height: 1.35; }
+.suivi__eta-note { display: block; margin-top: 8px; font-size: 0.82rem; line-height: 1.4; color: var(--sanaa-text-muted); }
+.suivi__eta.is-a-confirmer { background: rgba(230, 162, 60, 0.14); }
+
+.suivi__situation {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--sanaa-radius-md);
+  border-left: 4px solid var(--sanaa-accent-2-dark);
+  background: var(--sanaa-bg);
+  p { margin: 6px 0 0; font-size: 0.9rem; line-height: 1.5; }
+  &--attente { border-left-color: #e6a23c; }
+  &--ok { border-left-color: var(--sanaa-success, #4caf50); }
+}
+.suivi__situation-titre { font-size: 1rem; }
+.suivi__situation-alerte { padding: 10px 12px; border-radius: 8px; background: rgba(230, 162, 60, 0.16); color: var(--sanaa-text); }
+
+.suivi__etape-statut { display: inline-block; margin-left: 8px; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; vertical-align: middle; }
+.suivi__etape-statut--ok { background: rgba(76, 175, 80, 0.14); color: var(--sanaa-success, #4caf50); }
+.suivi__etape-statut--attente { background: rgba(230, 162, 60, 0.18); color: #a8680f; }
+.suivi__etape-description { display: block; font-weight: 400; font-size: 0.78rem; line-height: 1.4; color: var(--sanaa-text-muted); margin-top: 2px; }
+.suivi__etapes li.is-en-cours { color: var(--sanaa-text); }
+.suivi__etapes li.is-en-cours .suivi__puce { background: #e6a23c; }
+.suivi__astuce { margin: 0 0 22px; padding: 10px 12px; border-radius: 8px; background: var(--sanaa-bg); font-size: 0.8rem; line-height: 1.45; color: var(--sanaa-text-muted); }
 .is-livree .suivi__eta-date { color: var(--sanaa-success, #4caf50); }
 
 .suivi__barre {
