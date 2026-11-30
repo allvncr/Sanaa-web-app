@@ -135,7 +135,7 @@
               type="text"
               class="btn-whatsapp-ligne"
               icon="el-icon-chat-dot-round"
-              title="Envoyer un message WhatsApp au client"
+              :title="messageEstUneExcuse(row) ? 'Colis en retard : envoyer un message d\'excuse au client' : 'Envoyer un message WhatsApp au client'"
               @click.stop="envoyerWhatsApp(row)"
             />
           </template>
@@ -185,7 +185,7 @@ import { mapState } from 'vuex';
 import commandesApi from '@/services/commandes.api';
 import StatutBadge from '@/components/common/StatutBadge.vue';
 import PaginationBarre from '@/components/common/PaginationBarre.vue';
-import { lienWhatsApp } from '@/utils/whatsapp';
+import { lienWhatsApp, messageEstUneExcuse } from '@/utils/whatsapp';
 import { retardCommande } from '@/utils/retards';
 
 export default {
@@ -385,6 +385,7 @@ export default {
       if (column && column.type === 'selection') return;
       this.$router.push({ name: 'commande-detail', params: { id: row._id }, query: this.$route.query });
     },
+    messageEstUneExcuse,
     envoyerWhatsApp(row) {
       const paysId = row.pays_id && (row.pays_id._id || row.pays_id);
       const pays = this.$store.state.paysContexte.liste.find((p) => p._id === paysId) || row.pays_id;

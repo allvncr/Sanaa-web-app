@@ -1,4 +1,5 @@
 import { formaterMontant } from './format';
+import { retardCommande } from './retards';
 
 // Repli quand le pays n'a pas d'indicatif renseigné (écran Pays).
 const INDICATIFS_PAR_CODE = {
@@ -50,7 +51,7 @@ const assembler = (...blocs) => blocs.filter(Boolean).join('\n\n');
  * 09/10/2026) : vouvoiement chaleureux, court, avec le lien de suivi et le
  * numéro de commande en dernière ligne.
  */
-export function messageCommande(commande, { lien, devise = '', jourLivraison = '', fraisLivraison = 0 } = {}) {
+export function messageCommande(commande, { lien, devise = '', jourLivraison = '', fraisLivraison = 0, maintenant = new Date() } = {}) {
   const client = commande.client_id || {};
   const prenom = client.nom ? String(client.nom).trim().split(/\s+/)[0] : '';
   const salut = prenom ? `Bonjour ${prenom},` : 'Bonjour,';
@@ -80,6 +81,11 @@ export function messageCommande(commande, { lien, devise = '', jourLivraison = '
   if (commande.statut_commande === 'Annulee') {
     return assembler(salut, "Votre commande a été *annulée*.\nPour toute question, n'hésitez pas à nous écrire.", pied);
   }
+
+  // Colis en retard (retour du 30/11/2026) : message d'excuse qui explique et rassure, à la
+  // place du message d'étape. Les échecs de livraison et les erreurs de fabrication gardent leur propre texte.
+  if (messageEstUneExcuse(commande, maintenant)) return messageExcuseRetard(commande, { salut, pied, suivi });
+
   switch (commande.statut_livraison) {
     case 'Livree':
       return assembler(
@@ -139,6 +145,38 @@ export function messageCommande(commande, { lien, devise = '', jourLivraison = '
     suivi,
     `Merci pour votre confiance.\n${pied}`,
   );
+}
+
+/**
+ * Message d'excuse quand la commande est en retard : reconnaît que le délai n'est pas
+ * normal, explique brièvement sans accuser personne, annonce une vérification et un retour.
+ * Pas d'emoji (retour du 04/11/2026).
+ */
+function messageExcuseRetard(commande, { salut, pied, suivi }) {
+  const excuse = "Nous sommes sincèrement désolés pour cette attente.\nEffectivement, ce délai n'est pas normal et nous comprenons votre inquiétude.";
+  let explication;
+  if (commande.statut_livraison === 'Recue_en_pays') {
+    // Le colis est chez nous : le retard est de notre côté.
+    explication = "Votre bijou est bien arrivé chez nous, mais sa livraison n'a pas encore été programmée, et nous nous en excusons.\nNous vous contactons très vite pour convenir du jour de livraison.";
+  } else if (commande.statut_fabrication === 'En_fabrication') {
+    explication = "Nous rencontrons actuellement un retard dans la fabrication de certaines commandes.\nNous vérifions la situation de votre commande et revenons vers vous avec une mise à jour.";
+  } else {
+    explication = "Nous rencontrons actuellement des perturbations logistiques qui ont retardé l'arrivée de certains colis.\nNous vérifions la situation de votre commande et revenons vers vous avec une mise à jour.";
+  }
+  return assembler(salut, excuse, explication, suivi, `Merci pour votre patience et votre compréhension.\n${pied}`);
+}
+
+/**
+ * Vrai si le message WhatsApp de cette commande est le message d'excuse (sert aussi à l'indiquer sur le bouton).
+ * Retard visible du client : fabrication ou transit dépassés, ou colis reçu en pays mais livraison pas
+ * programmée depuis 2 jours. Pas pour « pas encore envoyée à l'usine » (le client n'est pas encore en retard),
+ * ni pour un échec de livraison ou une erreur de fabrication (textes dédiés).
+ */
+export function messageEstUneExcuse(commande, maintenant = new Date()) {
+  if (commande.statut_commande === 'Annulee' || commande.statut_livraison === 'Retour_echec' || commande.statut_fabrication === 'Erreur') return false;
+  const retard = retardCommande(commande, maintenant);
+  if (!retard) return false;
+  return retard.niveau === 'retard' || commande.statut_livraison === 'Recue_en_pays';
 }
 
 export function lienSuivi(numero) {

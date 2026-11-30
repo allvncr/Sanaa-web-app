@@ -4,7 +4,7 @@
       <div class="sanaa-page-header">
         <h1>Commande {{ commande.numero }}</h1>
         <div class="entete-actions">
-          <el-button icon="el-icon-chat-dot-round" class="btn-whatsapp" @click="envoyerWhatsApp">Envoyer sur WhatsApp</el-button>
+          <el-button icon="el-icon-chat-dot-round" class="btn-whatsapp" @click="envoyerWhatsApp">{{ messageExcuse ? "Envoyer un message d'excuse (retard)" : 'Envoyer sur WhatsApp' }}</el-button>
           <el-button icon="el-icon-link" @click="copierLienSuivi">Lien de suivi client</el-button>
           <el-button v-can="'commandes:modifier'" type="primary" icon="el-icon-edit" @click="dialogueEdition = true">Modifier</el-button>
           <el-button
@@ -258,7 +258,7 @@ import StatutBadge from '@/components/common/StatutBadge.vue';
 import CommandeEditDialog from '@/components/commandes/CommandeEditDialog.vue';
 import CommandeHistorique from '@/components/commandes/CommandeHistorique.vue';
 import { formaterMontant as montantFormate } from '@/utils/format';
-import { lienWhatsApp } from '@/utils/whatsapp';
+import { lienWhatsApp, messageEstUneExcuse } from '@/utils/whatsapp';
 
 const TRANSITIONS = {
   Nouvelle: ['Confirmee', 'Annulee', 'Refusee'],
@@ -304,6 +304,10 @@ export default {
     },
     transitionsCommande() {
       return this.commande ? TRANSITIONS[this.commande.statut_commande] || [] : [];
+    },
+    // Commande en retard : le bouton WhatsApp envoie le message d'excuse.
+    messageExcuse() {
+      return !!this.commande && messageEstUneExcuse(this.commande);
     },
     // Seule une commande annulée (ou refusée) peut être supprimée.
     supprimable() {
