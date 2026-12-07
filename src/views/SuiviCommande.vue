@@ -54,48 +54,32 @@
             </p>
           </div>
 
-          <div v-if="resultat.eta" class="suivi__eta" :class="{ 'is-livree': livree, 'is-a-confirmer': resultat.eta.a_confirmer }">
-            <span class="suivi__eta-label">{{ resultat.eta.libelle }}</span>
-            <strong v-if="resultat.eta.date" class="suivi__eta-date">{{ resultat.eta.date | dateFr }}</strong>
-            <strong v-else-if="resultat.eta.valeur_texte" class="suivi__eta-date suivi__eta-date--texte">{{ resultat.eta.valeur_texte }}</strong>
-            <span v-if="resultat.eta.note" class="suivi__eta-note">{{ resultat.eta.note }}</span>
-          </div>
-
-          <div class="suivi__barre">
-            <div class="suivi__barre-fond" />
-            <div class="suivi__barre-remplie" :style="{ transform: 'scaleX(' + pourcentageProgres / 100 + ')' }" />
-            <div
-              v-for="(e, i) in resultat.etapes"
+          <ol class="suivi__frise">
+            <li
+              v-for="e in etapesAffichees"
               :key="e.cle"
-              class="suivi__barre-point"
-              :class="{ 'is-atteinte': e.atteinte }"
-              :style="{ left: (i / (resultat.etapes.length - 1)) * 100 + '%' }"
-            />
-          </div>
-
-          <ul class="suivi__etapes">
-            <li v-for="e in resultat.etapes" :key="e.cle" :class="{ 'is-atteinte': e.atteinte, 'is-en-cours': e.en_cours }">
-              <span class="suivi__puce" />
-              <span class="suivi__etape-texte">
-                {{ e.libelle }}
-                <span v-if="e.atteinte" class="suivi__etape-statut suivi__etape-statut--ok">✓ Validée</span>
-                <span v-else-if="e.en_cours" class="suivi__etape-statut suivi__etape-statut--attente">En attente</span>
-                <span v-if="e.atteinte && e.date" class="suivi__etape-date">{{ e.date | dateFr }}</span>
-                <span v-else-if="e.estimation_depassee" class="suivi__etape-date suivi__etape-date--estimee">
-                  Estimation dépassée : cette étape n'est pas encore validée
-                </span>
-                <span v-else-if="e.date_estimee" class="suivi__etape-date suivi__etape-date--estimee">
-                  Estimation : {{ e.date_estimee | dateFr }} (non garantie)
-                </span>
-                <span v-if="e.description" class="suivi__etape-description">{{ e.description }}</span>
+              class="suivi__jalon"
+              :class="{ 'is-atteinte': e.atteinte, 'is-en-cours': e.en_cours, 'is-derniere': e.derniere }"
+            >
+              <span class="suivi__jalon-marque">
+                <i v-if="e.atteinte" class="el-icon-check" />
+                <span v-else-if="e.en_cours" class="suivi__jalon-point" />
               </span>
+              <div class="suivi__jalon-corps">
+                <div class="suivi__jalon-titre">{{ e.libelle }}</div>
+                <div v-if="e.atteinte" class="suivi__jalon-date">
+                  <template v-if="e.date">{{ jourLong(e.date) }}</template>
+                  <template v-else>Étape validée</template>
+                </div>
+                <div v-else-if="e.en_cours" class="suivi__jalon-badge">Prochaine étape</div>
+                <p v-if="e.description" class="suivi__jalon-description">{{ e.description }}</p>
+              </div>
             </li>
-          </ul>
+          </ol>
 
           <p class="suivi__astuce">
-            <strong>Comment lire ce suivi :</strong> les dates « estimées » sont indicatives. Une étape n'est réellement
-            franchie que lorsqu'elle est marquée « ✓ Validée ». La livraison commence uniquement une fois le colis
-            « Reçue en pays ».
+            <strong>Comment lire ce suivi :</strong> chaque date indiquée est le jour où l'étape a réellement été
+            validée par notre équipe. La livraison commence uniquement une fois le colis « Reçue en pays ».
           </p>
         </template>
 
@@ -215,12 +199,10 @@ export default {
       if (!f) return 0;
       return f.frais_livraison > 0 ? f.a_prevoir_livraison : f.reste_a_payer;
     },
-    pourcentageProgres() {
-      if (!this.resultat || !this.resultat.etapes) return 0;
-      const total = this.resultat.etapes.length;
-      if (total <= 1) return 0;
-      const atteintes = this.resultat.etapes.filter((e) => e.atteinte).length;
-      return Math.max(0, ((atteintes - 1) / (total - 1)) * 100);
+    // « derniere » = la dernière étape franchie : le trait qui la relie à la suivante passe du vert au gris.
+    etapesAffichees() {
+      const etapes = (this.resultat && this.resultat.etapes) || [];
+      return etapes.map((e, i) => ({ ...e, derniere: e.atteinte && !(etapes[i + 1] && etapes[i + 1].atteinte) }));
     },
   },
   mounted() {
@@ -247,6 +229,11 @@ export default {
     fmt(montant) {
       const devise = this.resultat && this.resultat.finances ? this.resultat.finances.devise : '';
       return formaterMontant(montant, devise);
+    },
+    jourLong(date) {
+      const d = new Date(date);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     },
     nouvelleRecherche() {
       this.resultat = null;
@@ -319,20 +306,6 @@ export default {
 
 .suivi__probleme { margin-bottom: 20px; }
 
-.suivi__eta {
-  text-align: center;
-  padding: 16px;
-  border-radius: var(--sanaa-radius-md);
-  background: var(--sanaa-bg);
-  margin-bottom: 22px;
-  &.is-livree { background: rgba(76, 175, 80, 0.12); }
-}
-.suivi__eta-label { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sanaa-text-muted); }
-.suivi__eta-date { display: block; font-size: 1.3rem; margin-top: 4px; color: var(--sanaa-text); }
-.suivi__eta-date--texte { font-size: 1.05rem; line-height: 1.35; }
-.suivi__eta-note { display: block; margin-top: 8px; font-size: 0.82rem; line-height: 1.4; color: var(--sanaa-text-muted); }
-.suivi__eta.is-a-confirmer { background: rgba(230, 162, 60, 0.14); }
-
 .suivi__situation {
   margin-bottom: 16px;
   padding: 14px 16px;
@@ -346,64 +319,75 @@ export default {
 .suivi__situation-titre { font-size: 1rem; }
 .suivi__situation-alerte { padding: 10px 12px; border-radius: 8px; background: rgba(230, 162, 60, 0.16); color: var(--sanaa-text); }
 
-.suivi__etape-statut { display: inline-block; margin-left: 8px; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; vertical-align: middle; }
-.suivi__etape-statut--ok { background: rgba(76, 175, 80, 0.14); color: var(--sanaa-success, #4caf50); }
-.suivi__etape-statut--attente { background: rgba(230, 162, 60, 0.18); color: #a8680f; }
-.suivi__etape-description { display: block; font-weight: 400; font-size: 0.78rem; line-height: 1.4; color: var(--sanaa-text-muted); margin-top: 2px; }
-.suivi__etapes li.is-en-cours { color: var(--sanaa-text); }
-.suivi__etapes li.is-en-cours .suivi__puce { background: #e6a23c; }
 .suivi__astuce { margin: 0 0 22px; padding: 10px 12px; border-radius: 8px; background: var(--sanaa-bg); font-size: 0.8rem; line-height: 1.45; color: var(--sanaa-text-muted); }
-.is-livree .suivi__eta-date { color: var(--sanaa-success, #4caf50); }
 
-.suivi__barre {
-  position: relative;
-  height: 4px;
-  margin: 0 6px 30px;
-}
-.suivi__barre-fond, .suivi__barre-remplie {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  border-radius: 4px;
-}
-.suivi__barre-fond { width: 100%; background: var(--sanaa-border); }
-.suivi__barre-remplie { width: 100%; background: var(--sanaa-success, #4caf50); transform-origin: left; transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1); }
-.suivi__barre-point {
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--sanaa-border);
-  transform: translate(-50%, -50%);
-  &.is-atteinte { background: var(--sanaa-success, #4caf50); }
-}
-
-.suivi__etapes {
+/* Frise verticale : étape franchie = vert éclairé + vraie date ; prochaine étape = ambre ; à venir = grisé. */
+.suivi__frise {
   list-style: none;
-  margin: 0 0 24px;
+  margin: 0 0 20px;
   padding: 0;
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 6px 0;
-    color: var(--sanaa-text-muted);
+}
+.suivi__jalon {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 20px;
+  &:last-child { padding-bottom: 0; }
+  // trait vers l'étape suivante
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 13px;
+    top: 28px;
+    bottom: -2px;
+    width: 2px;
+    background: var(--sanaa-border);
   }
-  li.is-atteinte { color: var(--sanaa-text); font-weight: 600; }
+  &.is-atteinte:not(:last-child)::before { background: var(--sanaa-success, #4caf50); }
+  &.is-derniere:not(:last-child)::before {
+    background: linear-gradient(to bottom, var(--sanaa-success, #4caf50), var(--sanaa-border));
+  }
 }
-.suivi__puce {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  margin-top: 4px;
+.suivi__jalon-marque {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
-  background: var(--sanaa-border);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sanaa-surface);
+  border: 2px solid var(--sanaa-border);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
-.is-atteinte .suivi__puce { background: var(--sanaa-success, #4caf50); }
-.suivi__etape-date { display: block; font-weight: 400; font-size: 0.78rem; color: var(--sanaa-text-muted); }
-.suivi__etape-date--estimee { font-style: italic; }
+.is-atteinte > .suivi__jalon-marque {
+  background: var(--sanaa-success, #4caf50);
+  border-color: var(--sanaa-success, #4caf50);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(76, 175, 80, 0.16);
+}
+.is-en-cours > .suivi__jalon-marque { border-color: #e6a23c; box-shadow: 0 0 0 4px rgba(230, 162, 60, 0.18); }
+.suivi__jalon-point { width: 10px; height: 10px; border-radius: 50%; background: #e6a23c; }
+.suivi__jalon-corps { flex: 1; min-width: 0; padding-top: 3px; }
+.suivi__jalon-titre { font-size: 0.98rem; font-weight: 600; color: var(--sanaa-text-muted); }
+.is-atteinte .suivi__jalon-titre, .is-en-cours .suivi__jalon-titre { color: var(--sanaa-text); }
+.suivi__jalon-date { margin-top: 2px; font-size: 1rem; font-weight: 700; color: var(--sanaa-success, #4caf50); }
+.suivi__jalon-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: rgba(230, 162, 60, 0.18);
+  color: #a8680f;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+.suivi__jalon-description { margin: 4px 0 0; font-size: 0.8rem; line-height: 1.4; color: var(--sanaa-text-muted); }
+// une étape à venir (ni franchie ni en cours) reste discrète
+.suivi__jalon:not(.is-atteinte):not(.is-en-cours) { opacity: 0.6; }
 
 .suivi__articles h3, .suivi__livraison h3 {
   font-size: 0.9rem;
